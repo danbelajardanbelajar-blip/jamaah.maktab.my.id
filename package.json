@@ -8,7 +8,7 @@
   },
   "scripts": {
     "start": "node src/server.js",
-    "check": "node --check src/server.js && node --check public/message.js && node --check public/dashboard.js",
+    "check": "node --check src/server.js && node --check public/message.js && node --check public/dashboard.js && node --check public/login.js",
     "test": "node --test",
     "test:browser": "playwright test --config browser-tests/playwright.config.js"
   },

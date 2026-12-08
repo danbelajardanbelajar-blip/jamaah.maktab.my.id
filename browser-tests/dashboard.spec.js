@@ -1,7 +1,7 @@
 import { once } from 'node:events';
 import { expect, test } from '@playwright/test';
 import { createDashboard } from '../src/server.js';
-import { demoConfig, liveConfig } from '../test-fixtures/config.js';
+import { demoConfig, liveConfig, operator } from '../test-fixtures/config.js';
 
 async function serve(config, use) {
   const server = await createDashboard(config);
@@ -15,6 +15,14 @@ async function serve(config, use) {
 }
 
 test.use({ permissions: ['clipboard-read', 'clipboard-write'] });
+
+async function login(page, base) {
+  await page.goto(base);
+  await page.getByLabel('Nama pengguna').fill(operator.username);
+  await page.getByLabel('Kata sandi').fill(operator.password);
+  await page.getByRole('button', { name: 'Masuk' }).click();
+  await expect(page).toHaveURL(base + '/');
+}
 
 test('mengisi, memilih penerima, menyalin, dan membuka draf yang sesuai', async ({ context, page }) => {
   await serve(liveConfig, async base => {
@@ -30,7 +38,7 @@ test('mengisi, memilih penerima, menyalin, dan membuka draf yang sesuai', async 
       interceptDraft();
     });
 
-    await page.goto(base);
+    await login(page, base);
     const first = page.getByRole('button', { name: /Buka WhatsApp untuk Kontak Contoh A/ });
     const second = page.getByRole('button', { name: /Buka WhatsApp untuk Kontak Contoh B/ });
     const firstCard = page.getByRole('button', { name: /Kontak Contoh A Unit Contoh/ });
@@ -88,10 +96,45 @@ test('mengisi, memilih penerima, menyalin, dan membuka draf yang sesuai', async 
 
 test('mode demo tetap menampilkan kontak dengan tombol nonaktif', async ({ page }) => {
   await serve(demoConfig, async base => {
-    await page.goto(base);
+    await login(page, base);
     await expect(page.getByText(/Mode demo/)).toBeVisible();
     const buttons = page.getByRole('button', { name: /Buka WhatsApp/ });
     await expect(buttons).toHaveCount(2);
     for (const button of await buttons.all()) await expect(button).toBeDisabled();
+  });
+});
+
+test('halaman login memvalidasi kredensial, masuk ke dashboard, dan keluar', async ({ browser }) => {
+  await serve(liveConfig, async base => {
+    const context = await browser.newContext({ httpCredentials: undefined });
+    const page = await context.newPage();
+    try {
+      await page.goto(base);
+      await expect(page).toHaveURL(base + '/login');
+      await expect(page.getByRole('heading', { name: 'Masuk Operator' })).toBeVisible();
+
+      await page.getByLabel('Nama pengguna').fill(operator.username);
+      await page.getByLabel('Kata sandi').fill('kata-sandi-salah');
+      await page.getByRole('button', { name: 'Masuk' }).click();
+      await expect(page.getByText('Nama pengguna atau kata sandi tidak valid. Silakan coba lagi.')).toBeVisible();
+
+      const passwordInput = page.getByLabel('Kata sandi');
+      const toggle = page.getByRole('button', { name: 'Tampilkan' });
+      await toggle.click();
+      await expect(passwordInput).toHaveAttribute('type', 'text');
+      await expect(page.getByRole('button', { name: 'Sembunyikan' })).toBeVisible();
+
+      await page.getByLabel('Nama pengguna').fill(operator.username);
+      await passwordInput.fill(operator.password);
+      await page.getByRole('button', { name: 'Masuk' }).click();
+      await expect(page).toHaveURL(base + '/');
+      await expect(page.getByRole('button', { name: /Buka WhatsApp untuk Kontak Contoh A/ })).toBeEnabled();
+
+      await page.getByRole('button', { name: 'Keluar' }).click();
+      await expect(page).toHaveURL(base + '/login');
+      await expect(page.getByText('Anda telah keluar dari dashboard.')).toBeVisible();
+    } finally {
+      await context.close();
+    }
   });
 });

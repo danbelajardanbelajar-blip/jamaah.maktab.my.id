@@ -132,3 +132,30 @@ textarea { resize: vertical; }
   .fields { grid-template-columns: minmax(0, 1fr); }
   main { padding-top: .75rem; }
 }
+
+.topbar-logout { margin-inline-start: auto; }
+
+.login-main {
+  display: grid;
+  place-items: center;
+  min-height: calc(100dvh - 5rem);
+  padding-block: 2rem;
+}
+.login-panel { width: min(27rem, 100%); }
+.login-header h1 {
+  font-size: 1.65rem;
+  line-height: 1.2;
+  letter-spacing: -.02em;
+  color: var(--green-dark);
+}
+.login-header .intro { margin-bottom: 1.25rem; }
+.login-form { display: grid; gap: 1rem; margin-top: 1rem; }
+.password-wrap { display: flex; gap: .5rem; align-items: stretch; }
+.password-wrap input { flex: 1 1 auto; }
+.password-toggle { flex: 0 0 auto; white-space: nowrap; }
+.login-submit { width: 100%; margin-inline-start: 0; margin-top: .25rem; }
+.error-notice {
+  border-color: #e7baba;
+  background: #fdf2f2;
+  color: var(--error);
+}

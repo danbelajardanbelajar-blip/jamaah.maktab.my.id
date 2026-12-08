@@ -1,4 +1,4 @@
-import { createHash, timingSafeEqual } from 'node:crypto';
+import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { fileURLToPath } from 'node:url';
@@ -7,10 +7,15 @@ import { composeMessage, normalizeWhatsApp, validateDetails } from '../public/me
 const root = new URL('../', import.meta.url);
 const staticFiles = new Map([
   ['/', ['public/index.html', 'text/html']],
+  ['/login', ['public/login.html', 'text/html']],
+  ['/login.js', ['public/login.js', 'text/javascript']],
   ['/dashboard.js', ['public/dashboard.js', 'text/javascript']],
   ['/message.js', ['public/message.js', 'text/javascript']],
   ['/dashboard.css', ['public/dashboard.css', 'text/css']],
 ]);
+const publicRoutes = new Set(['/login', '/login.js', '/dashboard.css']);
+const SESSION_COOKIE = 'jamaah_session';
+const SESSION_TTL_MS = 12 * 60 * 60 * 1000;
 
 export function parseConfig(config, { requireStrongPasswords = false } = {}) {
   const { mode, contacts } = config;
@@ -45,6 +50,23 @@ export function parseConfig(config, { requireStrongPasswords = false } = {}) {
 
 const digest = (value) => createHash('sha256').update(value).digest();
 
+function parseCookie(header, name) {
+  if (typeof header !== 'string' || !header) return '';
+  for (const part of header.split(';')) {
+    const idx = part.indexOf('=');
+    if (idx === -1) continue;
+    if (part.slice(0, idx).trim() === name) return part.slice(idx + 1).trim();
+  }
+  return '';
+}
+
+function sessionCookieHeader(value, { requireHttps = false, maxAge } = {}) {
+  const parts = [`${SESSION_COOKIE}=${value}`, 'Path=/', 'HttpOnly', 'SameSite=Lax'];
+  if (typeof maxAge === 'number') parts.push(`Max-Age=${maxAge}`);
+  if (requireHttps) parts.push('Secure');
+  return parts.join('; ');
+}
+
 function send(response, status, body, contentType = 'text/plain', headers = {}) {
   response.writeHead(status, { 'Content-Type': contentType + '; charset=utf-8', ...headers });
   response.end(body);
@@ -69,6 +91,7 @@ async function readForm(request) {
 export async function createDashboard(config, { requireHttps = false } = {}) {
   const { mode, operators, contacts } = parseConfig(config, { requireStrongPasswords: requireHttps });
   const authorizations = operators.map(({ username, password }) => digest(username + ':' + password));
+  const sessions = new Map();
   const dashboard = JSON.stringify({
     demo: mode === 'demo',
     contacts: contacts.map(({ whatsapp, ...contact }) => contact),
@@ -76,6 +99,35 @@ export async function createDashboard(config, { requireHttps = false } = {}) {
   const assets = new Map(await Promise.all([...staticFiles].map(async ([route, [file, type]]) =>
     [route, [await readFile(new URL(file, root)), type]]
   )));
+
+  function verifyCredentials(presented) {
+    const presentedDigest = digest(presented);
+    let authorized = false;
+    for (const authorization of authorizations) {
+      if (timingSafeEqual(presentedDigest, authorization)) authorized = true;
+    }
+    return authorized;
+  }
+
+  function hasValidSession(request) {
+    const token = parseCookie(request.headers.cookie, SESSION_COOKIE);
+    if (!token) return false;
+    const key = digest(token).toString('base64');
+    const session = sessions.get(key);
+    if (!session) return false;
+    if (session.expiresAt <= Date.now()) {
+      sessions.delete(key);
+      return false;
+    }
+    return true;
+  }
+
+  function isAuthorized(request) {
+    if (hasValidSession(request)) return true;
+    const header = request.headers.authorization ?? '';
+    if (!/^Basic [A-Za-z0-9+/]+={0,2}$/i.test(header)) return false;
+    return verifyCredentials(Buffer.from(header.slice(6), 'base64'));
+  }
 
   return createServer(async (request, response) => {
     response.setHeader('Cache-Control', 'no-store');
@@ -87,20 +139,66 @@ export async function createDashboard(config, { requireHttps = false } = {}) {
     if (requireHttps && request.headers['x-forwarded-proto'] !== 'https') {
       return send(response, 403, 'Gunakan HTTPS.');
     }
-    const header = request.headers.authorization ?? '';
-    const presented = /^Basic [A-Za-z0-9+/]+={0,2}$/i.test(header) ? Buffer.from(header.slice(6), 'base64') : '';
-    const presentedDigest = digest(presented);
-    let authorized = false;
-    for (const authorization of authorizations) {
-      if (timingSafeEqual(presentedDigest, authorization)) authorized = true;
+
+    const route = request.url.split('?')[0];
+    const authorized = isAuthorized(request);
+
+    if (request.method === 'POST' && route === '/login') {
+      if (request.headers['sec-fetch-site'] && request.headers['sec-fetch-site'] !== 'same-origin') {
+        return send(response, 403, 'Masuk dari halaman login.');
+      }
+      if (request.headers['content-type']?.split(';')[0] !== 'application/x-www-form-urlencoded') {
+        return send(response, 415, 'Format formulir tidak didukung.');
+      }
+      const form = await readForm(request);
+      if (!form) return send(response, 413, 'Formulir terlalu besar.');
+      const username = form.get('username') ?? '';
+      const password = form.get('password') ?? '';
+      if (!verifyCredentials(username + ':' + password)) {
+        return send(response, 303, '', 'text/plain', { Location: '/login?error=1' });
+      }
+      const now = Date.now();
+      if (sessions.size > 100) {
+        for (const [key, session] of sessions) {
+          if (session.expiresAt <= now) sessions.delete(key);
+        }
+      }
+      const token = randomBytes(32).toString('base64url');
+      sessions.set(digest(token).toString('base64'), { username, expiresAt: now + SESSION_TTL_MS });
+      return send(response, 303, '', 'text/plain', {
+        Location: '/',
+        'Set-Cookie': sessionCookieHeader(token, { requireHttps, maxAge: SESSION_TTL_MS / 1000 }),
+      });
     }
+
+    if (request.method === 'POST' && route === '/logout') {
+      if (request.headers['sec-fetch-site'] && request.headers['sec-fetch-site'] !== 'same-origin') {
+        return send(response, 403, 'Keluar dari dashboard.');
+      }
+      const token = parseCookie(request.headers.cookie, SESSION_COOKIE);
+      if (token) sessions.delete(digest(token).toString('base64'));
+      return send(response, 303, '', 'text/plain', {
+        Location: '/login?logged_out=1',
+        'Set-Cookie': sessionCookieHeader('', { requireHttps, maxAge: 0 }),
+      });
+    }
+
     if (!authorized) {
+      if (request.method === 'GET' && publicRoutes.has(route)) {
+        const [body, type] = assets.get(route);
+        return send(response, 200, body, type);
+      }
+      if (request.method === 'GET' && route === '/') {
+        return send(response, 303, '', 'text/plain', { Location: '/login' });
+      }
       return send(response, 401, 'Autentikasi operator diperlukan.', 'text/plain', {
         'WWW-Authenticate': 'Basic realm="LPPAI UNISDA", charset="UTF-8"',
       });
     }
 
-    const route = request.url.split('?')[0];
+    if (request.method === 'GET' && route === '/login') {
+      return send(response, 303, '', 'text/plain', { Location: '/' });
+    }
     if (request.method === 'GET' && assets.has(route)) {
       const [body, type] = assets.get(route);
       return send(response, 200, body, type);

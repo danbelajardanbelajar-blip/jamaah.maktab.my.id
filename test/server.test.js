@@ -46,19 +46,64 @@ test('tanggal mengikuti pergantian hari di Jakarta dan memvalidasi kalender', ()
 
 test('dashboard, kontak dan endpoint dilindungi autentikasi', async t => {
   const base = await serve(t, liveConfig);
-  for (const path of ['/', '/api/dashboard', '/dashboard.js']) {
+  const rootRedirect = await fetch(base + '/', { redirect: 'manual' });
+  assert.equal(rootRedirect.status, 303);
+  assert.equal(rootRedirect.headers.get('location'), '/login');
+
+  for (const path of ['/api/dashboard', '/dashboard.js']) {
     const response = await fetch(base + path);
     assert.equal(response.status, 401);
     assert.match(response.headers.get('www-authenticate'), /^Basic realm/);
   }
   assert.equal((await submit(base, form, {})).status, 401);
-  assert.equal((await fetch(base, { headers: { authorization: 'Basic bm90LXZhbGlk' } })).status, 401);
+  assert.equal((await fetch(base + '/api/dashboard', { headers: { authorization: 'Basic bm90LXZhbGlk' } })).status, 401);
   const response = await fetch(base + '/api/dashboard', { headers: { authorization } });
   assert.equal(response.status, 200);
   assert.equal(response.headers.get('cache-control'), 'no-store');
   const contacts = (await response.json()).contacts;
   assert.equal(contacts.length, 2);
   assert.ok(contacts.every(contact => !Object.hasOwn(contact, 'whatsapp')));
+});
+
+test('halaman login membuat sesi dan logout menghapus sesi', async t => {
+  const base = await serve(t, liveConfig);
+  const loginPage = await fetch(base + '/login');
+  assert.equal(loginPage.status, 200);
+  assert.match(await loginPage.text(), /Masuk Operator/);
+
+  const invalid = await fetch(base + '/login', {
+    method: 'POST',
+    redirect: 'manual',
+    body: new URLSearchParams({ username: operator.username, password: 'salah' }),
+  });
+  assert.equal(invalid.status, 303);
+  assert.equal(invalid.headers.get('location'), '/login?error=1');
+  assert.equal(invalid.headers.get('set-cookie'), null);
+
+  const valid = await fetch(base + '/login', {
+    method: 'POST',
+    redirect: 'manual',
+    body: new URLSearchParams({ username: operator.username, password: operator.password }),
+  });
+  assert.equal(valid.status, 303);
+  assert.equal(valid.headers.get('location'), '/');
+  const cookieHeader = valid.headers.get('set-cookie');
+  assert.match(cookieHeader, /^jamaah_session=[^;]+; Path=\/; HttpOnly; SameSite=Lax; Max-Age=43200$/);
+  const cookie = cookieHeader.split(';')[0];
+
+  assert.equal((await fetch(base + '/login', { headers: { cookie }, redirect: 'manual' })).status, 303);
+  assert.equal((await fetch(base + '/api/dashboard', { headers: { cookie } })).status, 200);
+  assert.equal((await submit(base, form, { cookie })).status, 303);
+
+  const logout = await fetch(base + '/logout', {
+    method: 'POST',
+    redirect: 'manual',
+    headers: { cookie },
+  });
+  assert.equal(logout.status, 303);
+  assert.equal(logout.headers.get('location'), '/login?logged_out=1');
+  assert.match(logout.headers.get('set-cookie'), /Max-Age=0/);
+  assert.equal((await fetch(base + '/api/dashboard', { headers: { cookie } })).status, 401);
 });
 
 test('beberapa akun lokal dapat masuk dan konfigurasi akun tunggal tetap berfungsi', async t => {

@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#123e32">
+  <title>Masuk Operator | Pengingat Salat Berjamaah LPPAI UNISDA</title>
+  <link rel="stylesheet" href="/dashboard.css">
+  <script type="module" src="/login.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="shell topbar-inner">
+      <div class="brand" aria-hidden="true"><span></span></div>
+      <div><strong>LPPAI UNISDA</strong><small>Bidang Ketakmiran</small></div>
+    </div>
+  </header>
+  <main class="shell login-main">
+    <section class="panel login-panel" aria-labelledby="login-title">
+      <div class="login-header">
+        <h1 id="login-title">Masuk Operator</h1>
+        <p class="intro">Gunakan akun operator untuk membuka dashboard Pengingat Salat Berjamaah.</p>
+      </div>
+      <p class="notice error-notice" id="login-error" role="alert" hidden>Nama pengguna atau kata sandi tidak valid. Silakan coba lagi.</p>
+      <p class="notice" id="login-notice" role="status" hidden>Anda telah keluar dari dashboard.</p>
+      <form class="login-form" id="login-form" action="/login" method="post" accept-charset="UTF-8">
+        <div class="field">
+          <label for="username">Nama pengguna</label>
+          <input id="username" name="username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="64" required autofocus>
+        </div>
+        <div class="field">
+          <label for="password">Kata sandi</label>
+          <div class="password-wrap">
+            <input id="password" name="password" type="password" autocomplete="current-password" maxlength="128" required>
+            <button class="button secondary password-toggle" id="toggle-password" type="button" aria-pressed="false" aria-controls="password">Tampilkan</button>
+          </div>
+        </div>
+        <button class="button primary login-submit" type="submit">Masuk</button>
+      </form>
+    </section>
+  </main>
+</body>
+</html>
