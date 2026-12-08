@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#123e32">
+  <title>Pengingat Salat Berjamaah | LPPAI UNISDA</title>
+  <link rel="stylesheet" href="/dashboard.css">
+  <script type="module" src="/dashboard.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="shell topbar-inner">
+      <div class="brand" aria-hidden="true"><span></span></div>
+      <div><strong>LPPAI UNISDA</strong><small>Bidang Ketakmiran</small></div>
+    </div>
+  </header>
+  <main class="shell">
+    <section class="hero" aria-labelledby="title">
+      <h1 id="title">Pengingat Salat<br>Berjamaah</h1>
+      <p>Siapkan pengingat untuk dekan dan periksa draf sebelum membukanya di WhatsApp.</p>
+    </section>
+    <p class="demo notice" id="demo" hidden>Mode demo · Kontak fiktif dan tombol WhatsApp dinonaktifkan.</p>
+    <noscript><p class="notice">Aktifkan JavaScript untuk mengisi formulir dan menyiapkan draf.</p></noscript>
+    <p class="notice" id="load-error" role="alert" hidden>Daftar kontak gagal dimuat. Muat ulang halaman untuk mencoba kembali.</p>
+    <form class="dashboard" id="reminder" action="/api/whatsapp" method="post" target="_blank" rel="noopener" accept-charset="UTF-8" novalidate>
+      <button type="submit" hidden disabled>Siapkan draf</button>
+      <section class="panel details" aria-labelledby="details-heading">
+        <h2 id="details-heading">Detail pengingat</h2>
+        <p class="intro">Detail ini digunakan untuk semua penerima. Waktu mengikuti WIB (Asia/Jakarta).</p>
+        <div class="fields">
+          <div class="field">
+            <label for="prayer">Salat</label>
+            <select id="prayer" name="prayer" aria-describedby="error-prayer" required></select>
+            <span class="error" id="error-prayer" hidden></span>
+          </div>
+          <div class="field">
+            <label for="time">Jam (WIB)</label>
+            <input id="time" name="time" type="time" aria-describedby="error-time" required>
+            <span class="error" id="error-time" hidden></span>
+          </div>
+          <div class="field">
+            <label for="date">Tanggal</label>
+            <input id="date" name="date" type="date" aria-describedby="date-label error-date" required>
+            <span class="hint" id="date-label"></span>
+            <span class="error" id="error-date" hidden></span>
+          </div>
+          <div class="field">
+            <label for="location">Lokasi</label>
+            <input id="location" name="location" value="Masjid KH Soefyan AW" maxlength="150" aria-describedby="error-location" required>
+            <span class="error" id="error-location" hidden></span>
+          </div>
+          <div class="field wide">
+            <label for="notes">Catatan <span class="hint">(opsional)</span></label>
+            <textarea id="notes" name="notes" rows="3" maxlength="500" aria-describedby="error-notes" placeholder="Tambahkan informasi bila diperlukan"></textarea>
+            <span class="error" id="error-notes" hidden></span>
+          </div>
+        </div>
+      </section>
+      <section class="panel recipients" aria-labelledby="recipients-heading">
+        <h2 id="recipients-heading">Penerima</h2>
+        <p class="intro">Pilih kontak untuk memeriksa pratinjau pesannya.</p>
+        <ul class="contacts" id="contacts" aria-busy="true"></ul>
+      </section>
+      <section class="panel preview" aria-labelledby="preview-heading">
+        <div class="preview-header">
+          <div><h2 id="preview-heading">Pratinjau pesan</h2><p class="intro" id="preview-target"></p></div>
+          <button class="button secondary" id="copy" type="button" disabled>Salin Pesan</button>
+        </div>
+        <p id="preview-empty" class="message">Lengkapi detail pengingat untuk melihat pratinjau.</p>
+        <pre id="message" class="message" tabindex="0" aria-label="Isi pratinjau pesan" hidden></pre>
+        <p class="status" id="status" role="status"></p>
+      </section>
+    </form>
+  </main>
+  <template id="contact-card">
+    <li class="contact">
+      <button type="button" class="contact-select" aria-pressed="false">
+        <span class="avatar" aria-hidden="true"></span>
+        <span class="contact-info"><strong class="contact-name"></strong><small class="contact-unit"></small></span>
+      </button>
+      <button type="submit" class="button primary" name="recipientId">Buka WhatsApp</button>
+    </li>
+  </template>
+</body>
+</html>

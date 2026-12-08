@@ -1,0 +1,25 @@
+{
+  "mode": "demo",
+  "operator": {
+    "username": "operator",
+    "password": ""
+  },
+  "contacts": [
+    {
+      "id": "demo-1",
+      "contactLabel": "Kontak Contoh A",
+      "listedUnit": "Unit Contoh",
+      "officialRecipient": "",
+      "officialFaculty": "",
+      "whatsapp": "6280000000001"
+    },
+    {
+      "id": "demo-2",
+      "contactLabel": "Kontak Contoh B",
+      "listedUnit": "",
+      "officialRecipient": "",
+      "officialFaculty": "",
+      "whatsapp": "6280000000002"
+    }
+  ]
+}

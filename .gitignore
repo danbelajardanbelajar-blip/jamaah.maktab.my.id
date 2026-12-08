@@ -1,0 +1,7 @@
+node_modules/
+/config/*.local.json
+/.env*
+/playwright-report/
+/test-results/
+*.pem
+*.key
