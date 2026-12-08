@@ -21,7 +21,7 @@ Copy-Item config/operator.example.json config/operator.local.json
 node -p "require('node:crypto').randomBytes(24).toString('base64url')"
 ```
 
-Buka `config/operator.local.json`. Atur `operator.username` dan simpan hasil generator di `operator.password`. Kata sandi harus berisi 20–128 karakter ASCII tanpa spasi. Simpan kredensial operator di pengelola kata sandi. Jalankan aplikasi dan buka [http://127.0.0.1:3000](http://127.0.0.1:3000). Masukkan kredensial pada dialog autentikasi browser.
+Buka `config/operator.local.json`. Atur `username` dan simpan hasil generator di `password` pada daftar `operators`. Simpan kredensial operator di pengelola kata sandi. Jalankan aplikasi dan buka [http://127.0.0.1:3000](http://127.0.0.1:3000). Masukkan kredensial pada dialog autentikasi browser.
 
 ```powershell
 npm.cmd start
@@ -32,7 +32,7 @@ npm.cmd start
 Berkas default adalah `config/operator.local.json`. Gunakan variabel lingkungan `JAMAAH_CONFIG` untuk menentukan lokasi lain. Berkas dibaca saat server mulai. Restart layanan setelah mengubahnya.
 
 - `mode` bernilai `demo` untuk kontak fiktif. Mode ini menonaktifkan tombol WhatsApp dan menolak pembuatan tautan pada server. Gunakan `live` dengan kontak yang sudah diverifikasi.
-- `operator.username` dan `operator.password` menentukan akses dashboard dan endpoint. Putar kata sandi bila akses operator perlu dicabut.
+- `operators` memuat satu atau beberapa entri dengan `username` unik dan `password` masing-masing. Semua akun memiliki akses operator yang sama. Kata sandi berisi karakter ASCII tanpa spasi, maksimal 128 karakter. Mode produksi mensyaratkan minimal 20 karakter. Konfigurasi lama dengan satu objek `operator` tetap bisa digunakan.
 - Tiap entri di `contacts` memiliki `id` yang unik, `contactLabel` untuk label kartu, `listedUnit` untuk unit pada kartu, `officialRecipient` untuk sapaan, `officialFaculty` untuk baris fakultas, dan `whatsapp` untuk nomor tujuan.
 - Gunakan string kosong untuk unit, nama resmi penerima, atau nama resmi fakultas yang belum diketahui. `whatsapp` menerima format `08…`, `+628…`, dan `628…`, termasuk spasi dan tanda hubung.
 

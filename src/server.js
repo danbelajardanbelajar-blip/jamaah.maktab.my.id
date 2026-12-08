@@ -12,11 +12,15 @@ const staticFiles = new Map([
   ['/dashboard.css', ['public/dashboard.css', 'text/css']],
 ]);
 
-export function parseConfig(config) {
-  const { mode, operator, contacts } = config;
-  if (!['live', 'demo'].includes(mode) ||
-      typeof operator?.username !== 'string' || !/^[a-zA-Z0-9_-]{1,64}$/.test(operator.username) ||
-      typeof operator?.password !== 'string' || !/^[!-~]{20,128}$/.test(operator.password)) {
+export function parseConfig(config, { requireStrongPasswords = false } = {}) {
+  const { mode, contacts } = config;
+  const operators = config.operators ?? [config.operator];
+  const passwordPattern = requireStrongPasswords ? /^[!-~]{20,128}$/ : /^[!-~]{1,128}$/;
+  if (!['live', 'demo'].includes(mode) || !Array.isArray(operators) || operators.length === 0 ||
+      operators.some(operator => typeof operator?.username !== 'string' ||
+        !/^[a-zA-Z0-9_-]{1,64}$/.test(operator.username) ||
+        typeof operator.password !== 'string' || !passwordPattern.test(operator.password)) ||
+      new Set(operators.map(({ username }) => username)).size !== operators.length) {
     throw new Error('Isi mode dan kredensial operator yang valid di konfigurasi privat.');
   }
   if (!Array.isArray(contacts) || contacts.length === 0) throw new Error('Isi daftar kontak.');
@@ -36,7 +40,7 @@ export function parseConfig(config) {
     };
   });
 
-  return { mode, operator, contacts: parsedContacts };
+  return { mode, operators, contacts: parsedContacts };
 }
 
 const digest = (value) => createHash('sha256').update(value).digest();
@@ -63,8 +67,8 @@ async function readForm(request) {
 }
 
 export async function createDashboard(config, { requireHttps = false } = {}) {
-  const { mode, operator, contacts } = parseConfig(config);
-  const authorization = digest(operator.username + ':' + operator.password);
+  const { mode, operators, contacts } = parseConfig(config, { requireStrongPasswords: requireHttps });
+  const authorizations = operators.map(({ username, password }) => digest(username + ':' + password));
   const dashboard = JSON.stringify({
     demo: mode === 'demo',
     contacts: contacts.map(({ whatsapp, ...contact }) => contact),
@@ -85,7 +89,12 @@ export async function createDashboard(config, { requireHttps = false } = {}) {
     }
     const header = request.headers.authorization ?? '';
     const presented = /^Basic [A-Za-z0-9+/]+={0,2}$/i.test(header) ? Buffer.from(header.slice(6), 'base64') : '';
-    if (!timingSafeEqual(digest(presented), authorization)) {
+    const presentedDigest = digest(presented);
+    let authorized = false;
+    for (const authorization of authorizations) {
+      if (timingSafeEqual(presentedDigest, authorization)) authorized = true;
+    }
+    if (!authorized) {
       return send(response, 401, 'Autentikasi operator diperlukan.', 'text/plain', {
         'WWW-Authenticate': 'Basic realm="LPPAI UNISDA", charset="UTF-8"',
       });

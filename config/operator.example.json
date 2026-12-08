@@ -1,9 +1,11 @@
 {
   "mode": "demo",
-  "operator": {
-    "username": "operator",
-    "password": ""
-  },
+  "operators": [
+    {
+      "username": "operator",
+      "password": ""
+    }
+  ],
   "contacts": [
     {
       "id": "demo-1",

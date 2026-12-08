@@ -61,6 +61,23 @@ test('dashboard, kontak dan endpoint dilindungi autentikasi', async t => {
   assert.ok(contacts.every(contact => !Object.hasOwn(contact, 'whatsapp')));
 });
 
+test('beberapa akun lokal dapat masuk dan konfigurasi akun tunggal tetap berfungsi', async t => {
+  const secondOperator = { username: 'operator-kedua-test', password: 'uji' };
+  const base = await serve(t, { ...liveConfig, operators: [operator, secondOperator] });
+  for (const account of [operator, secondOperator]) {
+    const token = 'Basic ' + Buffer.from(account.username + ':' + account.password).toString('base64');
+    const headers = { authorization: token };
+    assert.equal((await fetch(base, { headers })).status, 200);
+    assert.equal((await submit(base, form, headers)).status, 303);
+  }
+  await assert.rejects(createDashboard({ ...liveConfig, operators: [operator, secondOperator] }, { requireHttps: true }));
+  await assert.rejects(createDashboard({ ...liveConfig, operators: [operator, operator] }));
+
+  const { operators, ...legacyConfig } = liveConfig;
+  const legacy = await serve(t, { ...legacyConfig, operator });
+  assert.equal((await fetch(legacy, { headers: { authorization } })).status, 200);
+});
+
 test('tautan mempertahankan karakter khusus dan menyesuaikan sapaan', async t => {
   const base = await serve(t, liveConfig);
   const response = await submit(base, form);
