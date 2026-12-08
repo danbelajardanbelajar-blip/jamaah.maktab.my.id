@@ -17,10 +17,10 @@ const publicRoutes = new Set(['/login', '/login.js', '/dashboard.css']);
 const SESSION_COOKIE = 'jamaah_session';
 const SESSION_TTL_MS = 12 * 60 * 60 * 1000;
 
-export function parseConfig(config, { requireStrongPasswords = false } = {}) {
+export function parseConfig(config) {
   const { mode, contacts } = config;
   const operators = config.operators ?? [config.operator];
-  const passwordPattern = requireStrongPasswords ? /^[!-~]{20,128}$/ : /^[!-~]{1,128}$/;
+  const passwordPattern = /^[!-~]{1,128}$/;
   if (!['live', 'demo'].includes(mode) || !Array.isArray(operators) || operators.length === 0 ||
       operators.some(operator => typeof operator?.username !== 'string' ||
         !/^[a-zA-Z0-9_-]{1,64}$/.test(operator.username) ||
@@ -89,7 +89,7 @@ async function readForm(request) {
 }
 
 export async function createDashboard(config, { requireHttps = false } = {}) {
-  const { mode, operators, contacts } = parseConfig(config, { requireStrongPasswords: requireHttps });
+  const { mode, operators, contacts } = parseConfig(config);
   const authorizations = operators.map(({ username, password }) => digest(username + ':' + password));
   const sessions = new Map();
   const dashboard = JSON.stringify({

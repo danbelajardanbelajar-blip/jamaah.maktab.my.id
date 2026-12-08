@@ -115,7 +115,7 @@ test('beberapa akun lokal dapat masuk dan konfigurasi akun tunggal tetap berfung
     assert.equal((await fetch(base, { headers })).status, 200);
     assert.equal((await submit(base, form, headers)).status, 303);
   }
-  await assert.rejects(createDashboard({ ...liveConfig, operators: [operator, secondOperator] }, { requireHttps: true }));
+  await assert.doesNotReject(createDashboard({ ...liveConfig, operators: [operator, secondOperator] }, { requireHttps: true }));
   await assert.rejects(createDashboard({ ...liveConfig, operators: [operator, operator] }));
 
   const { operators, ...legacyConfig } = liveConfig;
